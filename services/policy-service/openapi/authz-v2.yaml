@@ -1,0 +1,263 @@
+openapi: 3.1.0
+info:
+  title: ID.me Authorization Policy Service
+  version: 0.1.0
+  description: >-
+    Policy lifecycle APIs powering the /authz/v2 surface area. Contracts are
+    derived from the Phase 1 core services execution plan and will be hardened
+    during Sprint 4 design reviews.
+servers:
+  - url: https://api.idme.com
+    description: Production
+  - url: https://staging.api.idme.com
+    description: Staging
+paths:
+  /authz/v2/policies:
+    post:
+      summary: Create policy draft
+      operationId: createPolicy
+      tags: [Policies]
+      security:
+        - portalJwt: [policy:write]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/CreatePolicyRequest'
+      responses:
+        '201':
+          description: Policy draft created
+          headers:
+            X-Request-Id:
+              schema:
+                type: string
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Policy'
+        '409':
+          description: Policy with same name already exists
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/ProblemDetail'
+  /authz/v2/policies/{policyId}:
+    parameters:
+      - $ref: '#/components/parameters/PolicyId'
+    get:
+      summary: Retrieve policy metadata and versions
+      operationId: getPolicy
+      tags: [Policies]
+      security:
+        - portalJwt: [policy:read]
+      responses:
+        '200':
+          description: Policy found
+          headers:
+            X-Request-Id:
+              schema:
+                type: string
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Policy'
+        '404':
+          description: Policy not found
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/ProblemDetail'
+  /authz/v2/policies/{policyId}/versions/{version}:
+    parameters:
+      - $ref: '#/components/parameters/PolicyId'
+      - $ref: '#/components/parameters/PolicyVersion'
+    put:
+      summary: Update policy draft
+      operationId: updatePolicyDraft
+      tags: [Policies]
+      security:
+        - portalJwt: [policy:write]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/UpdatePolicyVersionRequest'
+      responses:
+        '200':
+          description: Draft updated
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PolicyVersion'
+        '409':
+          description: Optimistic locking failure
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/ProblemDetail'
+  /authz/v2/policies/{policyId}/publish:
+    parameters:
+      - $ref: '#/components/parameters/PolicyId'
+    post:
+      summary: Publish policy version
+      operationId: publishPolicy
+      tags: [Policies]
+      security:
+        - portalJwt: [policy:approve]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/PublishPolicyRequest'
+      responses:
+        '202':
+          description: Publication workflow accepted
+          headers:
+            X-Request-Id:
+              schema:
+                type: string
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Policy'
+components:
+  securitySchemes:
+    portalJwt:
+      type: http
+      scheme: bearer
+      bearerFormat: JWT
+  parameters:
+    PolicyId:
+      name: policyId
+      in: path
+      required: true
+      description: Identifier of the policy (prefixed with `pol_`).
+      schema:
+        type: string
+        pattern: ^pol_[A-Za-z0-9]+$
+    PolicyVersion:
+      name: version
+      in: path
+      required: true
+      description: Monotonic version number for the policy.
+      schema:
+        type: integer
+        minimum: 1
+  schemas:
+    CreatePolicyRequest:
+      type: object
+      required: [tenant_id, name, type]
+      properties:
+        tenant_id:
+          type: string
+        name:
+          type: string
+        type:
+          type: string
+          enum: [rbac]
+        definition:
+          type: string
+          description: YAML-formatted policy definition
+        change_notes:
+          type: string
+    UpdatePolicyVersionRequest:
+      type: object
+      required: [definition, hash, revision]
+      properties:
+        definition:
+          type: string
+          description: YAML-formatted policy definition
+        change_notes:
+          type: string
+        hash:
+          type: string
+          description: SHA256 hash of definition used for optimistic locking
+        revision:
+          type: integer
+          description: Revision counter for optimistic locking
+    PublishPolicyRequest:
+      type: object
+      required: [version, approver_id]
+      properties:
+        version:
+          type: integer
+          minimum: 1
+        approver_id:
+          type: string
+        justification:
+          type: string
+    Policy:
+      type: object
+      required: [id, tenant_id, name, type, status, current_version, versions]
+      properties:
+        id:
+          type: string
+        tenant_id:
+          type: string
+        name:
+          type: string
+        type:
+          type: string
+        status:
+          type: string
+          enum: [draft, pending_approval, active, archived]
+        current_version:
+          type: integer
+          minimum: 1
+        versions:
+          type: array
+          items:
+            $ref: '#/components/schemas/PolicyVersion'
+    PolicyVersion:
+      type: object
+      required: [version, definition, hash, created_at, created_by, approval]
+      properties:
+        version:
+          type: integer
+        definition:
+          type: string
+        hash:
+          type: string
+        change_notes:
+          type: string
+        created_at:
+          type: string
+          format: date-time
+        created_by:
+          type: string
+        approval:
+          $ref: '#/components/schemas/ApprovalWorkflow'
+    ApprovalWorkflow:
+      type: object
+      required: [status]
+      properties:
+        status:
+          type: string
+          enum: [pending, approved, rejected]
+        requested_by:
+          type: string
+        requested_at:
+          type: string
+          format: date-time
+        approved_by:
+          type: string
+        approved_at:
+          type: string
+          format: date-time
+    ProblemDetail:
+      type: object
+      required: [type, title, status]
+      properties:
+        type:
+          type: string
+        title:
+          type: string
+        status:
+          type: integer
+        detail:
+          type: string
+        instance:
+          type: string

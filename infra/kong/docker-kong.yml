@@ -1,0 +1,184 @@
+_format_version: "3.0"
+_transform: true
+
+services:
+  - name: policy-service
+    url: http://policy-service:3001
+    retries: 3
+    connect_timeout: 5000
+    read_timeout: 30000
+    write_timeout: 30000
+    routes:
+      - name: policy-api
+        protocols: [http]
+        methods: [GET, POST, PUT, PATCH, DELETE]
+        paths:
+          - /authz/v2/policies
+        strip_path: false
+
+  - name: rbac-service
+    url: http://rbac-service:3002
+    retries: 3
+    connect_timeout: 5000
+    read_timeout: 30000
+    write_timeout: 30000
+    routes:
+      - name: rbac-api
+        protocols: [http]
+        methods: [GET, POST, PUT, PATCH, DELETE]
+        paths:
+          - /authz/v2/roles
+          - /authz/v2/permissions
+          - /authz/v2/authorize
+        strip_path: false
+
+  - name: audit-service
+    url: http://audit-service:3003
+    retries: 3
+    connect_timeout: 5000
+    read_timeout: 30000
+    write_timeout: 30000
+    routes:
+      - name: audit-api
+        protocols: [http]
+        methods: [GET]
+        paths:
+          - /authz/v2/audit
+        strip_path: false
+
+  - name: ai-service
+    url: http://ai-service:3004
+    retries: 3
+    connect_timeout: 5000
+    read_timeout: 60000
+    write_timeout: 60000
+    routes:
+      - name: ai-api
+        protocols: [http]
+        methods: [GET, POST, DELETE]
+        paths:
+          - /authz/v2/ai
+        strip_path: false
+
+  - name: abac-policy-service
+    url: http://policy-service:3001
+    retries: 3
+    connect_timeout: 5000
+    read_timeout: 30000
+    write_timeout: 30000
+    routes:
+      - name: abac-api
+        protocols: [http]
+        methods: [GET, POST, PUT, DELETE]
+        paths:
+          - /authz/v2/abac-policies
+        strip_path: false
+
+  - name: simulation-service
+    url: http://policy-service:3001
+    retries: 3
+    connect_timeout: 5000
+    read_timeout: 60000
+    write_timeout: 60000
+    routes:
+      - name: simulation-api
+        protocols: [http]
+        methods: [POST]
+        paths:
+          - /authz/v2/simulate
+        strip_path: false
+
+  - name: version-service
+    url: http://policy-service:3001
+    retries: 3
+    connect_timeout: 5000
+    read_timeout: 30000
+    write_timeout: 30000
+    routes:
+      - name: version-api
+        protocols: [http]
+        methods: [GET, POST]
+        paths:
+          - /authz/v2/policies/~
+        regex_priority: 0
+        strip_path: false
+
+  - name: playground-service
+    url: http://policy-service:3001
+    retries: 3
+    connect_timeout: 5000
+    read_timeout: 30000
+    write_timeout: 30000
+    routes:
+      - name: playground-api
+        protocols: [http]
+        methods: [GET, POST, DELETE]
+        paths:
+          - /authz/v2/playground
+        strip_path: false
+
+  - name: authorization-engine-http
+    url: http://authorization-engine:50052
+    retries: 3
+    connect_timeout: 5000
+    read_timeout: 30000
+    write_timeout: 30000
+    routes:
+      - name: engine-api
+        protocols: [http]
+        methods: [POST, GET]
+        paths:
+          - /authz/v2/engine
+        strip_path: true
+
+  - name: compliance-service
+    url: http://compliance-service:3005
+    retries: 3
+    connect_timeout: 5000
+    read_timeout: 30000
+    write_timeout: 30000
+    routes:
+      - name: compliance-api
+        protocols: [http]
+        methods: [GET, POST, PUT, PATCH, DELETE]
+        paths:
+          - /authz/v2/compliance
+        strip_path: false
+
+  - name: analytics-service
+    url: http://analytics-service:3006
+    retries: 3
+    connect_timeout: 5000
+    read_timeout: 30000
+    write_timeout: 30000
+    routes:
+      - name: analytics-api
+        protocols: [http]
+        methods: [GET, POST, PUT, PATCH, DELETE]
+        paths:
+          - /authz/v2/analytics
+        strip_path: false
+
+  - name: service-health
+    url: http://policy-service:3001
+    routes:
+      - name: health-check
+        protocols: [http]
+        methods: [GET]
+        paths:
+          - /health
+        strip_path: false
+
+plugins:
+  - name: rate-limiting
+    config:
+      minute: 6000
+      policy: local
+  - name: correlation-id
+    config:
+      header_name: X-Request-Id
+      generator: uuid
+      echo_downstream: true
+  - name: request-termination
+    route: null
+    enabled: false

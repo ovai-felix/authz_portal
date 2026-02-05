@@ -1,0 +1,47 @@
+_format_version: "3.0"
+_transform: true
+
+services:
+  - name: portal-service
+    url: http://portal.authz.svc.cluster.local:3000
+    retries: 5
+    connect_timeout: 60000
+    read_timeout: 60000
+    write_timeout: 60000
+    routes:
+      - name: portal-web
+        protocols: [https]
+        methods: [GET, POST, PUT, PATCH, DELETE]
+        hosts:
+          - portal.dev.authz.id.me
+          - portal.staging.authz.id.me
+          - portal.authz.id.me
+        preserve_host: true
+        strip_path: false
+        https_redirect_status_code: 301
+        paths:
+          - /
+    plugins:
+      - name: oidc
+        config:
+          client_id: ${VAULT://secret/data/authz/shared/oidc#client_id}
+          client_secret: ${VAULT://secret/data/authz/shared/oidc#client_secret}
+          bearer_only: false
+          realm: authorization-portal
+          discovery: https://idp.id.me/.well-known/openid-configuration
+          scope: openid profile email offline_access
+          session_secret: ${VAULT://secret/data/authz/shared/oidc#session_secret}
+          redirect_after_logout_uri: https://portal.dev.authz.id.me/logout
+      - name: rate-limiting
+        config:
+          minute: 6000
+          policy: redis
+          redis_host: redis.authz.svc.cluster.local
+          redis_port: 6379
+          redis_ssl: true
+          redis_password: ${VAULT://secret/data/authz/shared/redis#password}
+      - name: request-transformer-advanced
+        config:
+          add:
+            headers:
+              - "x-authz-tenant-id:${jwt.claims.tenant_id}"

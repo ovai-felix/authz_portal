@@ -1,0 +1,243 @@
+openapi: 3.1.0
+info:
+  title: ID.me RBAC Service
+  version: 0.1.0
+  description: RBAC management APIs backing the `/authz/v2/roles` endpoints.
+servers:
+  - url: https://api.idme.com
+    description: Production
+  - url: https://staging.api.idme.com
+    description: Staging
+paths:
+  /authz/v2/roles:
+    get:
+      summary: List roles for a tenant
+      operationId: listRoles
+      tags: [Roles]
+      security:
+        - portalJwt: [roles:read]
+      parameters:
+        - $ref: '#/components/parameters/PageSize'
+        - $ref: '#/components/parameters/PageToken'
+      responses:
+        '200':
+          description: Roles retrieved
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ListRolesResponse'
+    post:
+      summary: Create role
+      operationId: createRole
+      tags: [Roles]
+      security:
+        - portalJwt: [roles:write]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/CreateRoleRequest'
+      responses:
+        '201':
+          description: Role created
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Role'
+  /authz/v2/roles/{roleId}:
+    parameters:
+      - $ref: '#/components/parameters/RoleId'
+    patch:
+      summary: Update role metadata
+      operationId: updateRole
+      tags: [Roles]
+      security:
+        - portalJwt: [roles:write]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/UpdateRoleRequest'
+      responses:
+        '200':
+          description: Role updated
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Role'
+  /authz/v2/roles/{roleId}/permissions:
+    parameters:
+      - $ref: '#/components/parameters/RoleId'
+    put:
+      summary: Replace role permissions
+      operationId: replaceRolePermissions
+      tags: [Roles]
+      security:
+        - portalJwt: [roles:write]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ReplacePermissionsRequest'
+      responses:
+        '204':
+          description: Permissions updated
+  /authz/v2/roles/{roleId}/assignments:
+    parameters:
+      - $ref: '#/components/parameters/RoleId'
+    post:
+      summary: Assign role to user
+      operationId: assignRole
+      tags: [Assignments]
+      security:
+        - portalJwt: [roles:assign]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/AssignRoleRequest'
+      responses:
+        '201':
+          description: Assignment created
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Assignment'
+  /authz/v2/roles/{roleId}/assignments/{assignmentId}:
+    parameters:
+      - $ref: '#/components/parameters/RoleId'
+      - $ref: '#/components/parameters/AssignmentId'
+    delete:
+      summary: Remove assignment
+      operationId: removeAssignment
+      tags: [Assignments]
+      security:
+        - portalJwt: [roles:assign]
+      responses:
+        '204':
+          description: Assignment removed
+components:
+  securitySchemes:
+    portalJwt:
+      type: http
+      scheme: bearer
+      bearerFormat: JWT
+  parameters:
+    PageSize:
+      name: page_size
+      in: query
+      required: false
+      schema:
+        type: integer
+        minimum: 1
+        maximum: 200
+      description: Number of records per page (default 50).
+    PageToken:
+      name: page_token
+      in: query
+      required: false
+      schema:
+        type: string
+      description: Cursor token provided by previous response.
+    RoleId:
+      name: roleId
+      in: path
+      required: true
+      schema:
+        type: string
+        pattern: ^rol_[A-Za-z0-9]+$
+    AssignmentId:
+      name: assignmentId
+      in: path
+      required: true
+      schema:
+        type: string
+        pattern: ^asn_[A-Za-z0-9]+$
+  schemas:
+    Role:
+      type: object
+      required: [id, tenant_id, name, description, created_at]
+      properties:
+        id:
+          type: string
+        tenant_id:
+          type: string
+        name:
+          type: string
+        description:
+          type: string
+        metadata:
+          type: object
+          additionalProperties: true
+        created_at:
+          type: string
+          format: date-time
+    ListRolesResponse:
+      type: object
+      required: [roles]
+      properties:
+        roles:
+          type: array
+          items:
+            $ref: '#/components/schemas/Role'
+        next_page_token:
+          type: string
+          nullable: true
+    CreateRoleRequest:
+      type: object
+      required: [name]
+      properties:
+        name:
+          type: string
+        description:
+          type: string
+        metadata:
+          type: object
+          additionalProperties: true
+    UpdateRoleRequest:
+      type: object
+      properties:
+        description:
+          type: string
+        metadata:
+          type: object
+          additionalProperties: true
+    ReplacePermissionsRequest:
+      type: object
+      required: [permission_ids]
+      properties:
+        permission_ids:
+          type: array
+          items:
+            type: string
+    AssignRoleRequest:
+      type: object
+      required: [user_id]
+      properties:
+        user_id:
+          type: string
+        assignment_type:
+          type: string
+          enum: [permanent, temporary]
+        expires_at:
+          type: string
+          format: date-time
+    Assignment:
+      type: object
+      required: [id, role_id, user_id, assignment_type]
+      properties:
+        id:
+          type: string
+        role_id:
+          type: string
+        user_id:
+          type: string
+        assignment_type:
+          type: string
+        expires_at:
+          type: string
+          format: date-time

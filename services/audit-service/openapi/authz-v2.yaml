@@ -1,0 +1,122 @@
+openapi: 3.1.0
+info:
+  title: ID.me Audit Service
+  version: 0.1.0
+  description: Immutable audit ledger query APIs for `/authz/v2/audit/events`.
+servers:
+  - url: https://api.idme.com
+    description: Production
+  - url: https://staging.api.idme.com
+    description: Staging
+paths:
+  /authz/v2/audit/events:
+    get:
+      summary: Query audit events
+      operationId: listAuditEvents
+      tags: [Audit]
+      security:
+        - portalJwt: [audit:read]
+      parameters:
+        - $ref: '#/components/parameters/TenantId'
+        - $ref: '#/components/parameters/EntityType'
+        - $ref: '#/components/parameters/EventType'
+        - $ref: '#/components/parameters/CreatedAfter'
+        - $ref: '#/components/parameters/CreatedBefore'
+        - $ref: '#/components/parameters/PageSize'
+        - $ref: '#/components/parameters/PageToken'
+      responses:
+        '200':
+          description: Audit events returned
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ListAuditEventsResponse'
+components:
+  securitySchemes:
+    portalJwt:
+      type: http
+      scheme: bearer
+      bearerFormat: JWT
+  parameters:
+    TenantId:
+      name: tenant_id
+      in: query
+      required: false
+      schema:
+        type: string
+    EntityType:
+      name: entity_type
+      in: query
+      required: false
+      schema:
+        type: string
+    EventType:
+      name: event_type
+      in: query
+      required: false
+      schema:
+        type: string
+    CreatedAfter:
+      name: created_after
+      in: query
+      required: false
+      schema:
+        type: string
+        format: date-time
+    CreatedBefore:
+      name: created_before
+      in: query
+      required: false
+      schema:
+        type: string
+        format: date-time
+    PageSize:
+      name: page_size
+      in: query
+      required: false
+      schema:
+        type: integer
+        minimum: 1
+        maximum: 500
+    PageToken:
+      name: page_token
+      in: query
+      required: false
+      schema:
+        type: string
+  schemas:
+    AuditEvent:
+      type: object
+      required: [id, tenant_id, entity_type, entity_id, event_type, payload, hash, prev_hash, created_at]
+      properties:
+        id:
+          type: string
+        tenant_id:
+          type: string
+        entity_type:
+          type: string
+        entity_id:
+          type: string
+        event_type:
+          type: string
+        payload:
+          type: object
+          additionalProperties: true
+        hash:
+          type: string
+        prev_hash:
+          type: string
+        created_at:
+          type: string
+          format: date-time
+    ListAuditEventsResponse:
+      type: object
+      required: [events]
+      properties:
+        events:
+          type: array
+          items:
+            $ref: '#/components/schemas/AuditEvent'
+        next_page_token:
+          type: string
+          nullable: true

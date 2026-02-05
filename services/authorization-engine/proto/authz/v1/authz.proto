@@ -1,0 +1,52 @@
+syntax = "proto3";
+
+package authz.v1;
+
+option go_package = "github.com/idme/authorization-platform/services/authorization-engine/internal/pb";
+
+// AuthorizationService evaluates authorization decisions.
+service AuthorizationService {
+  // Check evaluates whether a subject has a specific permission.
+  rpc Check(CheckRequest) returns (CheckResponse);
+
+  // BatchCheck evaluates multiple authorization checks in a single call.
+  rpc BatchCheck(BatchCheckRequest) returns (BatchCheckResponse);
+}
+
+// HealthService provides gRPC health checking.
+service HealthService {
+  rpc Check(HealthCheckRequest) returns (HealthCheckResponse);
+}
+
+message CheckRequest {
+  string tenant_id = 1;
+  string subject_id = 2;     // user UUID
+  string resource = 3;       // e.g. "documents", "policies"
+  string action = 4;         // e.g. "read", "write", "delete"
+  map<string, string> context = 5; // optional attribute context
+}
+
+message CheckResponse {
+  bool allowed = 1;
+  string decision_reason = 2;
+  int64 evaluated_at_ms = 3; // unix millis of evaluation time
+}
+
+message BatchCheckRequest {
+  repeated CheckRequest checks = 1;
+}
+
+message BatchCheckResponse {
+  repeated CheckResponse results = 1;
+}
+
+message HealthCheckRequest {}
+
+message HealthCheckResponse {
+  enum ServingStatus {
+    UNKNOWN = 0;
+    SERVING = 1;
+    NOT_SERVING = 2;
+  }
+  ServingStatus status = 1;
+}
