@@ -74,3 +74,42 @@ func (s *PostgresStore) GetPermissions(ctx context.Context, tenantID, subjectID 
 
 	return perms, nil
 }
+
+// ShadowPolicy represents a policy in shadow status.
+type ShadowPolicy struct {
+	ID             string
+	Name           string
+	DefinitionYAML string
+	Status         string
+}
+
+// shadowPoliciesQuery fetches policies in 'shadow' status for a given tenant.
+const shadowPoliciesQuery = `
+SELECT p.id, p.name, pv.definition_yaml, p.status
+FROM authz.policies p
+JOIN authz.policy_versions pv ON pv.policy_id = p.id AND pv.version = p.current_version
+WHERE p.tenant_id = $1
+  AND p.status = 'shadow'
+`
+
+// GetShadowPolicies returns all shadow-mode policies for the given tenant.
+func (s *PostgresStore) GetShadowPolicies(ctx context.Context, tenantID string) ([]ShadowPolicy, error) {
+	rows, err := s.pool.Query(ctx, shadowPoliciesQuery, tenantID)
+	if err != nil {
+		return nil, fmt.Errorf("query shadow policies: %w", err)
+	}
+	defer rows.Close()
+
+	policies, err := pgx.CollectRows(rows, func(row pgx.CollectableRow) (ShadowPolicy, error) {
+		var p ShadowPolicy
+		if err := row.Scan(&p.ID, &p.Name, &p.DefinitionYAML, &p.Status); err != nil {
+			return ShadowPolicy{}, fmt.Errorf("scan shadow policy row: %w", err)
+		}
+		return p, nil
+	})
+	if err != nil {
+		return nil, fmt.Errorf("collect shadow policy rows: %w", err)
+	}
+
+	return policies, nil
+}

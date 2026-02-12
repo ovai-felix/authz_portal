@@ -1,9 +1,11 @@
+export type PolicyStatus = "draft" | "in_review" | "approved" | "active" | "shadow" | "deprecated" | "revoked";
+
 export interface Policy {
   id: string;
   tenant_id: string;
   type: "access" | "approval" | "constraint" | "delegation";
   name: string;
-  status: "draft" | "active";
+  status: PolicyStatus;
   hash: string;
   current_version: number;
   created_by: string;

@@ -49,6 +49,12 @@ describe("policy routes", () => {
         created_by: "11111111-1111-1111-1111-111111111111",
         created_at: new Date(),
         updated_at: new Date(),
+        urn: null,
+        domain: null,
+        deprecated_at: null,
+        deprecated_by: null,
+        replacement_policy_id: null,
+        tags: [],
         current_version_detail: null
       });
 

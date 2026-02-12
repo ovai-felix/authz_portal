@@ -10,4 +10,7 @@ export async function registerInternalRoutes(
 
   // Internal ingestion endpoint (not exposed via Kong)
   app.post("/internal/audit/events", handlers.ingestEvent);
+
+  // Internal decision event ingestion (from authorization engine)
+  app.post("/internal/audit/decisions", handlers.ingestDecisionEvent);
 }

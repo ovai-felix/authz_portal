@@ -6,8 +6,13 @@ import { registerHealthRoutes } from "./routes/health";
 import { registerComplianceRoutes } from "./routes/compliance";
 import { registerAutoFixRoutes } from "./routes/auto-fix";
 import { registerGovernanceRoutes } from "./routes/governance";
+import { registerCatalogRoutes } from "./routes/catalog";
+import { registerDomainRoutes } from "./routes/domains";
 import { ComplianceRepository } from "./repositories/compliance.repository";
 import { GovernanceRepository } from "./repositories/governance.repository";
+import { CatalogRepository } from "./repositories/catalog.repository";
+import { ConflictDetector } from "./services/conflict-detector.service";
+import { ImpactAnalyzer } from "./services/impact-analyzer.service";
 import { AuditEmitter } from "./services/audit-emitter";
 import { ValidatorRegistry } from "./validators/registry";
 import { ScoringEngine } from "./services/scoring-engine";
@@ -82,6 +87,15 @@ export async function buildServer(config: AppConfig): Promise<FastifyInstance> {
     complianceRepo: repo,
     auditEmitter
   });
+
+  // Catalog + governance routes
+  const catalogRepo = new CatalogRepository(pool);
+  const conflictDetector = new ConflictDetector(pool, catalogRepo, config.POLICY_SERVICE_URL);
+  const impactAnalyzer = new ImpactAnalyzer(pool, catalogRepo);
+  await app.register(registerCatalogRoutes, { catalogRepo, conflictDetector, impactAnalyzer });
+
+  // Domain registry routes
+  await app.register(registerDomainRoutes, { pool });
 
   return app;
 }

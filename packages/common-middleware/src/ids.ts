@@ -15,6 +15,16 @@ export const ID_PREFIXES = {
   caf: "caf",
   adoc: "adoc",
   alert: "alert",
+  de: "de",
+  gn: "gn",
+  ge: "ge",
+  cat: "cat",
+  gov: "gov",
+  con: "con",
+  tpl: "tpl",
+  dom: "dom",
+  ts: "ts",
+  rpt: "rpt",
 } as const;
 
 export type IdPrefix = keyof typeof ID_PREFIXES;

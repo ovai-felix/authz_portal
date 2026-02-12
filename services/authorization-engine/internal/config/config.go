@@ -23,6 +23,8 @@ type Config struct {
 	RedisPort int
 
 	HTTPPort int
+
+	AuditServiceURL string
 }
 
 var allowedLogLevels = map[string]struct{}{
@@ -90,6 +92,8 @@ func Load() (Config, error) {
 		return Config{}, fmt.Errorf("AUTHZ_ENGINE_HTTP_PORT out of range: %d", httpPort)
 	}
 
+	auditServiceURL := valueOrDefault("AUDIT_SERVICE_URL", "")
+
 	return Config{
 		Host:            host,
 		Port:            port,
@@ -103,6 +107,7 @@ func Load() (Config, error) {
 		RedisHost:       redisHost,
 		RedisPort:       redisPort,
 		HTTPPort:        httpPort,
+		AuditServiceURL: auditServiceURL,
 	}, nil
 }
 

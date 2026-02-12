@@ -19,7 +19,8 @@ const ConfigSchema = z.object({
   REDIS_PASSWORD: z.string().optional(),
 
   AUDIT_SERVICE_URL: z.string().default("http://audit-service:3003"),
-  AUTHZ_ENGINE_URL: z.string().default("http://authorization-engine:50052")
+  AUTHZ_ENGINE_URL: z.string().default("http://authorization-engine:50052"),
+  COMPLIANCE_SERVICE_URL: z.string().default("http://compliance-service:3005")
 });
 
 export type AppConfig = z.infer<typeof ConfigSchema>;

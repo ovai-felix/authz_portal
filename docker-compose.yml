@@ -308,6 +308,7 @@ services:
       DB_USER: ${POSTGRES_USER:-authz}
       DB_PASSWORD: ${POSTGRES_PASSWORD:-authz_local_dev}
       DB_NAME: ${POSTGRES_DB:-authz}
+      AUDIT_SERVICE_URL: "http://audit-service:3003"
     ports:
       - "${AUTHZ_ENGINE_PORT:-50051}:50051"
       - "${AUTHZ_ENGINE_HTTP_PORT:-50052}:50052"

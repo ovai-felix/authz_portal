@@ -53,6 +53,12 @@ const samplePolicy: PolicyWithVersion = {
   created_by: USER_ID,
   created_at: new Date("2024-01-01"),
   updated_at: new Date("2024-01-01"),
+  urn: null,
+  domain: null,
+  deprecated_at: null,
+  deprecated_by: null,
+  replacement_policy_id: null,
+  tags: [],
   current_version_detail: {
     id: "660e8400-e29b-41d4-a716-446655440000",
     policy_id: "550e8400-e29b-41d4-a716-446655440000",

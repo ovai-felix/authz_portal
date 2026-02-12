@@ -5,6 +5,7 @@ import { AppConfig } from "./config";
 import { registerHealthRoutes } from "./routes/health";
 import { registerAuditEventRoutes } from "./routes/audit-events";
 import { registerInternalRoutes } from "./routes/internal";
+import { registerReportRoutes } from "./routes/reports";
 import { AuditRepository } from "./repositories/audit.repository";
 import { errorHandlerPlugin, requestContextPlugin, tenantContextPlugin } from "@idme/common-middleware";
 
@@ -55,6 +56,7 @@ export async function buildServer(config: AppConfig): Promise<FastifyInstance> {
   const analyticsServiceUrl = config.ANALYTICS_SERVICE_URL;
   await app.register(registerAuditEventRoutes, { repo, analyticsServiceUrl });
   await app.register(registerInternalRoutes, { repo, analyticsServiceUrl });
+  await app.register(registerReportRoutes, { repo });
 
   return app;
 }

@@ -5,7 +5,8 @@
   "workspaces": [
     "services/*",
     "packages/*",
-    "portal"
+    "portal",
+    "tools/*"
   ],
   "engines": {
     "node": ">=20.0.0"

@@ -11,6 +11,7 @@ export {
   buildPaginatedResult
 } from "./pagination";
 export { computeHash } from "./hash";
+export { buildUrn, parseUrn, validateUrn, ParsedUrn } from "./urn";
 export { requestContextPlugin } from "./request-context";
 export { jwtAuthPlugin, JwtAuthOptions, JwtClaims, AuthUser } from "./jwt-auth";
 export {

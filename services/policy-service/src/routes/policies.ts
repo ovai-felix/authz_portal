@@ -24,4 +24,11 @@ export async function registerPolicyRoutes(
     "/authz/v2/policies/:policyId/publish",
     handlers.publishPolicy
   );
+
+  // Lifecycle transitions
+  app.post("/authz/v2/policies/:policyId/review", handlers.reviewPolicy);
+  app.post("/authz/v2/policies/:policyId/approve", handlers.approvePolicy);
+  app.post("/authz/v2/policies/:policyId/deprecate", handlers.deprecatePolicy);
+  app.post("/authz/v2/policies/:policyId/shadow", handlers.shadowPolicy);
+  app.post("/authz/v2/policies/:policyId/revoke", handlers.revokePolicy);
 }

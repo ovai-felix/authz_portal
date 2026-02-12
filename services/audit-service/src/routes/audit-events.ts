@@ -10,4 +10,8 @@ export async function registerAuditEventRoutes(
 
   // External query endpoint (exposed via Kong)
   app.get("/authz/v2/audit/events", handlers.listEvents);
+
+  // Decision events (exposed via Kong)
+  app.get("/authz/v2/audit/decisions", handlers.listDecisionEvents);
+  app.post("/authz/v2/audit/decisions", handlers.ingestDecisionEvent);
 }

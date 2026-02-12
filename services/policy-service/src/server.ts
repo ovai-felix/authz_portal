@@ -8,8 +8,16 @@ import { registerABACRoutes } from "./routes/abac";
 import { registerSimulationRoutes } from "./routes/simulation";
 import { registerVersionRoutes } from "./routes/versions";
 import { registerPlaygroundRoutes } from "./routes/playground";
+import { registerGraphRoutes } from "./routes/graph";
+import { registerTemplateRoutes } from "./routes/templates";
+import { registerTestRoutes } from "./routes/tests";
+import { TestRunner } from "./services/test-runner.service";
+import { MigrationService } from "./services/migration.service";
 import { PolicyRepository } from "./repositories/policy.repository";
 import { ABACRepository } from "./repositories/abac.repository";
+import { GraphRepository } from "./repositories/graph.repository";
+import { TemplateRepository } from "./repositories/template.repository";
+import { GraphEvaluator } from "./services/graph-evaluator.service";
 import { AuditEmitter } from "./services/audit-emitter";
 import { errorHandlerPlugin, requestContextPlugin, tenantContextPlugin } from "@idme/common-middleware";
 
@@ -65,6 +73,27 @@ export async function buildServer(config: AppConfig): Promise<FastifyInstance> {
   await app.register(registerSimulationRoutes, { repo, auditEmitter, config });
   await app.register(registerVersionRoutes, { repo, auditEmitter });
   await app.register(registerPlaygroundRoutes, { redis, auditEmitter });
+
+  // Graph routes
+  const graphRepo = new GraphRepository(pool);
+  const graphEvaluator = new GraphEvaluator(pool);
+  await app.register(registerGraphRoutes, { graphRepo, graphEvaluator });
+
+  // Template routes
+  const templateRepo = new TemplateRepository(pool);
+  await app.register(registerTemplateRoutes, { templateRepo });
+
+  // Test routes
+  const testRunner = new TestRunner(config.AUTHZ_ENGINE_URL);
+  await app.register(registerTestRoutes, { testRunner, policyRepo: repo });
+
+  // Migration endpoint
+  const migrationService = new MigrationService(pool, config.COMPLIANCE_SERVICE_URL);
+  app.post("/authz/v2/policies/migrate", async (request, reply) => {
+    const tenantId = request.tenantId;
+    const result = await migrationService.migrateAll(tenantId);
+    return reply.send(result);
+  });
 
   return app;
 }

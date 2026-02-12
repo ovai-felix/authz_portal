@@ -7,7 +7,9 @@ import {
   PublishPolicyRequestSchema,
   PolicyIdParamSchema,
   PolicyVersionParamSchema,
-  ListPoliciesQuerySchema
+  ListPoliciesQuerySchema,
+  LifecycleTransitionSchema,
+  DeprecatePolicySchema,
 } from "../schemas/policy.schemas";
 import { notFound, conflict, badRequest, toPublicId, stripPrefix, parsePaginationParams } from "@idme/common-middleware";
 
@@ -180,6 +182,93 @@ export function createPolicyHandlers(repo: PolicyRepository, auditEmitter: Audit
       });
 
       return reply.send(serializePolicy(policy));
-    }
+    },
+
+    // -----------------------------------------------------------------------
+    // Lifecycle transitions
+    // -----------------------------------------------------------------------
+
+    async reviewPolicy(request: FastifyRequest, reply: FastifyReply) {
+      const { policyId: rawId } = PolicyIdParamSchema.parse(request.params);
+      const policyId = rawId.startsWith("pol_") ? stripPrefix(rawId) : rawId;
+      const body = LifecycleTransitionSchema.parse(request.body);
+      const tenantId = request.tenantId;
+
+      const policy = await repo.transitionStatus(tenantId, policyId, "in_review", body.actor_id, { comment: body.comment });
+      if (!policy) throw notFound(`Policy '${rawId}' not found`);
+
+      auditEmitter.emit({
+        tenant_id: tenantId, entity_type: "policy", entity_id: policyId,
+        event_type: "policy.submitted_for_review", payload: { actor_id: body.actor_id },
+      });
+      return reply.send(serializePolicy(policy));
+    },
+
+    async approvePolicy(request: FastifyRequest, reply: FastifyReply) {
+      const { policyId: rawId } = PolicyIdParamSchema.parse(request.params);
+      const policyId = rawId.startsWith("pol_") ? stripPrefix(rawId) : rawId;
+      const body = LifecycleTransitionSchema.parse(request.body);
+      const tenantId = request.tenantId;
+
+      const policy = await repo.transitionStatus(tenantId, policyId, "approved", body.actor_id, { comment: body.comment });
+      if (!policy) throw notFound(`Policy '${rawId}' not found`);
+
+      auditEmitter.emit({
+        tenant_id: tenantId, entity_type: "policy", entity_id: policyId,
+        event_type: "policy.approved", payload: { actor_id: body.actor_id },
+      });
+      return reply.send(serializePolicy(policy));
+    },
+
+    async deprecatePolicy(request: FastifyRequest, reply: FastifyReply) {
+      const { policyId: rawId } = PolicyIdParamSchema.parse(request.params);
+      const policyId = rawId.startsWith("pol_") ? stripPrefix(rawId) : rawId;
+      const body = DeprecatePolicySchema.parse(request.body);
+      const tenantId = request.tenantId;
+
+      const policy = await repo.transitionStatus(tenantId, policyId, "deprecated", body.actor_id, {
+        comment: body.comment,
+        replacement_policy_id: body.replacement_policy_id,
+      });
+      if (!policy) throw notFound(`Policy '${rawId}' not found`);
+
+      auditEmitter.emit({
+        tenant_id: tenantId, entity_type: "policy", entity_id: policyId,
+        event_type: "policy.deprecated", payload: { actor_id: body.actor_id, replacement: body.replacement_policy_id },
+      });
+      return reply.send(serializePolicy(policy));
+    },
+
+    async shadowPolicy(request: FastifyRequest, reply: FastifyReply) {
+      const { policyId: rawId } = PolicyIdParamSchema.parse(request.params);
+      const policyId = rawId.startsWith("pol_") ? stripPrefix(rawId) : rawId;
+      const body = LifecycleTransitionSchema.parse(request.body);
+      const tenantId = request.tenantId;
+
+      const policy = await repo.transitionStatus(tenantId, policyId, "shadow", body.actor_id, { comment: body.comment });
+      if (!policy) throw notFound(`Policy '${rawId}' not found`);
+
+      auditEmitter.emit({
+        tenant_id: tenantId, entity_type: "policy", entity_id: policyId,
+        event_type: "policy.shadow_enabled", payload: { actor_id: body.actor_id },
+      });
+      return reply.send(serializePolicy(policy));
+    },
+
+    async revokePolicy(request: FastifyRequest, reply: FastifyReply) {
+      const { policyId: rawId } = PolicyIdParamSchema.parse(request.params);
+      const policyId = rawId.startsWith("pol_") ? stripPrefix(rawId) : rawId;
+      const body = LifecycleTransitionSchema.parse(request.body);
+      const tenantId = request.tenantId;
+
+      const policy = await repo.transitionStatus(tenantId, policyId, "revoked", body.actor_id, { comment: body.comment });
+      if (!policy) throw notFound(`Policy '${rawId}' not found`);
+
+      auditEmitter.emit({
+        tenant_id: tenantId, entity_type: "policy", entity_id: policyId,
+        event_type: "policy.revoked", payload: { actor_id: body.actor_id },
+      });
+      return reply.send(serializePolicy(policy));
+    },
   };
 }

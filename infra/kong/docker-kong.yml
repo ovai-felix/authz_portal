@@ -41,7 +41,7 @@ services:
     routes:
       - name: audit-api
         protocols: [http]
-        methods: [GET]
+        methods: [GET, POST]
         paths:
           - /authz/v2/audit
         strip_path: false
@@ -157,6 +157,92 @@ services:
         methods: [GET, POST, PUT, PATCH, DELETE]
         paths:
           - /authz/v2/analytics
+        strip_path: false
+
+  - name: template-service
+    url: http://policy-service:3001
+    retries: 3
+    connect_timeout: 5000
+    read_timeout: 30000
+    write_timeout: 30000
+    routes:
+      - name: template-api
+        protocols: [http]
+        methods: [GET, POST]
+        paths:
+          - /authz/v2/templates
+        strip_path: false
+
+  - name: test-service
+    url: http://policy-service:3001
+    retries: 3
+    connect_timeout: 5000
+    read_timeout: 60000
+    write_timeout: 60000
+    routes:
+      - name: test-api
+        protocols: [http]
+        methods: [POST]
+        paths:
+          - /authz/v2/test
+        strip_path: false
+
+  - name: graph-service
+    url: http://policy-service:3001
+    retries: 3
+    connect_timeout: 5000
+    read_timeout: 30000
+    write_timeout: 30000
+    routes:
+      - name: graph-api
+        protocols: [http]
+        methods: [GET, POST, DELETE]
+        paths:
+          - /authz/v2/graph
+        strip_path: false
+
+  - name: catalog-service
+    url: http://compliance-service:3005
+    retries: 3
+    connect_timeout: 5000
+    read_timeout: 30000
+    write_timeout: 30000
+    routes:
+      - name: catalog-api
+        protocols: [http]
+        methods: [GET, POST, PUT, DELETE]
+        paths:
+          - /authz/v2/compliance/catalog
+          - /authz/v2/compliance/conflicts
+          - /authz/v2/compliance/impact
+        strip_path: false
+
+  - name: domain-service
+    url: http://compliance-service:3005
+    retries: 3
+    connect_timeout: 5000
+    read_timeout: 30000
+    write_timeout: 30000
+    routes:
+      - name: domain-api
+        protocols: [http]
+        methods: [GET, POST, PUT, DELETE]
+        paths:
+          - /authz/v2/compliance/domains
+        strip_path: false
+
+  - name: report-service
+    url: http://audit-service:3003
+    retries: 3
+    connect_timeout: 5000
+    read_timeout: 60000
+    write_timeout: 60000
+    routes:
+      - name: report-api
+        protocols: [http]
+        methods: [GET, POST]
+        paths:
+          - /authz/v2/audit/reports
         strip_path: false
 
   - name: service-health

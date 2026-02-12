@@ -7,7 +7,9 @@ import { registerInternalRoutes } from "./routes/internal";
 import { registerDashboardRoutes } from "./routes/dashboards";
 import { registerAnomalyRoutes } from "./routes/anomalies";
 import { registerMetricsRoutes } from "./routes/metrics";
+import { registerObservabilityRoutes } from "./routes/observability";
 import { AnalyticsRepository } from "./repositories/analytics.repository";
+import { ObservabilityMetricsService } from "./services/observability-metrics.service";
 import { AnomalyRepository } from "./repositories/anomaly.repository";
 import { MetricsAggregator } from "./services/metrics-aggregator";
 import { RollupScheduler } from "./services/rollup-scheduler";
@@ -79,6 +81,10 @@ export async function buildServer(config: AppConfig): Promise<FastifyInstance> {
   await app.register(registerDashboardRoutes, { repo: analyticsRepo });
   await app.register(registerAnomalyRoutes, { repo: anomalyRepo });
   await app.register(registerMetricsRoutes, { repo: analyticsRepo });
+
+  // Observability dashboard
+  const observabilityService = new ObservabilityMetricsService(pool);
+  await app.register(registerObservabilityRoutes, { metricsService: observabilityService });
 
   return app;
 }

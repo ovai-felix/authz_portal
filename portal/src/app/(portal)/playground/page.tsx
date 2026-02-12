@@ -10,6 +10,9 @@ import { TemplateSelector } from "@/components/playground/template-selector";
 import { ExecutionTrace } from "@/components/playground/execution-trace";
 import { ExportPanel } from "@/components/playground/export-panel";
 import { ShareSessionDialog } from "@/components/playground/share-session-dialog";
+import { TutorialPanel } from "@/components/playground/tutorial-panel";
+import { GuidedBuilder } from "@/components/playground/guided-builder";
+import { TestSuitePanel } from "@/components/playground/test-suite-panel";
 import type { PlaygroundTab } from "@/types/playground";
 
 const PolicyEditor = lazy(
@@ -38,10 +41,12 @@ const tabList: { value: PlaygroundTab; label: string }[] = [
   { value: "trace", label: "Trace" },
   { value: "export", label: "Export" },
   { value: "visual", label: "Visual" },
+  { value: "guided" as PlaygroundTab, label: "Guided" },
+  { value: "tests" as PlaygroundTab, label: "Tests" },
 ];
 
 export default function PlaygroundPage() {
-  const { activeTab, setActiveTab, sessionId, setSessionId } =
+  const { activeTab, setActiveTab, sessionId, setSessionId, showTutorial, setShowTutorial } =
     usePlaygroundStore();
 
   useEffect(() => {
@@ -69,10 +74,26 @@ export default function PlaygroundPage() {
               </Tabs.Trigger>
             ))}
           </Tabs.List>
-          <ShareSessionDialog />
+          <div className="flex items-center gap-2">
+            {!showTutorial && (
+              <button
+                onClick={() => setShowTutorial(true)}
+                className="rounded-md px-3 py-1.5 text-sm font-medium text-muted-foreground hover:text-foreground hover:bg-accent"
+              >
+                Start Tutorial
+              </button>
+            )}
+            <ShareSessionDialog />
+          </div>
         </div>
 
         <div className="flex-1 overflow-auto">
+          {showTutorial && (
+            <div className="px-4 pt-4">
+              <TutorialPanel />
+            </div>
+          )}
+
           <Tabs.Content value="editor" className="h-full p-4">
             <div className="grid h-full grid-cols-1 gap-4 lg:grid-cols-2">
               <div className="min-h-[400px]">
@@ -110,6 +131,14 @@ export default function PlaygroundPage() {
 
           <Tabs.Content value="visual" className="h-full p-4">
             <FlowCanvas />
+          </Tabs.Content>
+
+          <Tabs.Content value={"guided" as string} className="p-4">
+            <GuidedBuilder />
+          </Tabs.Content>
+
+          <Tabs.Content value={"tests" as string} className="p-4">
+            <TestSuitePanel />
           </Tabs.Content>
         </div>
       </Tabs.Root>

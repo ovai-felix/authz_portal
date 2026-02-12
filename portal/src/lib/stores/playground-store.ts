@@ -29,6 +29,12 @@ interface PlaygroundState {
   selectedResultIndex: number | null;
   setSelectedResultIndex: (index: number | null) => void;
 
+  // Tutorial
+  tutorialStep: number;
+  showTutorial: boolean;
+  setTutorialStep: (step: number) => void;
+  setShowTutorial: (show: boolean) => void;
+
   // UI
   activeTab: PlaygroundTab;
   setActiveTab: (tab: PlaygroundTab) => void;
@@ -67,6 +73,8 @@ export const usePlaygroundStore = create<PlaygroundState>((set) => ({
   scenarios: [],
   results: [],
   selectedResultIndex: null,
+  tutorialStep: 0,
+  showTutorial: false,
   activeTab: "editor",
 
   setPolicyYaml: (yaml) => set({ policyYaml: yaml, isDirty: true }),
@@ -95,6 +103,9 @@ export const usePlaygroundStore = create<PlaygroundState>((set) => ({
 
   setSelectedResultIndex: (index) => set({ selectedResultIndex: index }),
 
+  setTutorialStep: (step) => set({ tutorialStep: step }),
+  setShowTutorial: (show) => set({ showTutorial: show }),
+
   setActiveTab: (tab) => set({ activeTab: tab }),
 
   setSessionId: (id) => set({ sessionId: id }),
@@ -110,6 +121,8 @@ export const usePlaygroundStore = create<PlaygroundState>((set) => ({
       results: [],
       selectedResultIndex: null,
       activeTab: "editor",
+      tutorialStep: 0,
+      showTutorial: false,
     }),
 
   loadSession: (data) =>

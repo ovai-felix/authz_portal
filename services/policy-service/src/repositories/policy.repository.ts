@@ -1,6 +1,6 @@
 import { Pool, PoolClient } from "pg";
 import { withTenant, computeHash, decodeCursor, encodeCursor } from "@idme/common-middleware";
-import { CreatePolicyRequest, UpdatePolicyVersionRequest } from "../schemas/policy.schemas";
+import { CreatePolicyRequest, UpdatePolicyVersionRequest, PolicyStatus } from "../schemas/policy.schemas";
 
 export interface PolicyRow {
   id: string;
@@ -13,6 +13,12 @@ export interface PolicyRow {
   created_by: string;
   created_at: Date;
   updated_at: Date;
+  urn: string | null;
+  domain: string | null;
+  deprecated_at: Date | null;
+  deprecated_by: string | null;
+  replacement_policy_id: string | null;
+  tags: string[];
 }
 
 export interface PolicyVersionRow {
@@ -351,6 +357,100 @@ export class PolicyRepository {
         await client.query("ROLLBACK");
         throw error;
       }
+    });
+  }
+
+  // ---------------------------------------------------------------------------
+  // Lifecycle Transitions
+  // ---------------------------------------------------------------------------
+
+  private static readonly VALID_TRANSITIONS: Record<string, string[]> = {
+    draft: ["in_review"],
+    in_review: ["approved", "draft"],
+    approved: ["active", "draft"],
+    active: ["shadow", "deprecated", "revoked"],
+    shadow: ["active", "deprecated", "revoked"],
+    deprecated: ["revoked"],
+    revoked: [],
+  };
+
+  async transitionStatus(
+    tenantId: string,
+    policyId: string,
+    targetStatus: PolicyStatus,
+    actorId: string,
+    metadata?: Record<string, unknown>
+  ): Promise<PolicyRow | null> {
+    return withTenant(this.pool, tenantId, async (client) => {
+      await client.query("BEGIN");
+      try {
+        const policyResult = await client.query<PolicyRow>(
+          `SELECT * FROM authz.policies WHERE id = $1 FOR UPDATE`,
+          [policyId]
+        );
+        if (policyResult.rows.length === 0) {
+          await client.query("ROLLBACK");
+          return null;
+        }
+
+        const policy = policyResult.rows[0];
+        const allowed = PolicyRepository.VALID_TRANSITIONS[policy.status] ?? [];
+        if (!allowed.includes(targetStatus)) {
+          await client.query("ROLLBACK");
+          throw new Error(`Invalid transition from '${policy.status}' to '${targetStatus}'`);
+        }
+
+        const extraSets: string[] = [];
+        const extraValues: unknown[] = [];
+        let idx = 4;
+
+        if (targetStatus === "deprecated") {
+          extraSets.push(`deprecated_at = now()`);
+          extraSets.push(`deprecated_by = $${idx++}`);
+          extraValues.push(actorId);
+          if (metadata?.replacement_policy_id) {
+            extraSets.push(`replacement_policy_id = $${idx++}::uuid`);
+            extraValues.push(metadata.replacement_policy_id);
+          }
+        }
+
+        const setClause = [`status = $2`, ...extraSets].join(", ");
+
+        const updatedResult = await client.query<PolicyRow>(
+          `UPDATE authz.policies SET ${setClause} WHERE id = $1 RETURNING *`,
+          [policyId, targetStatus, ...extraValues]
+        );
+
+        await client.query(
+          `INSERT INTO authz.policy_workflow_events (policy_id, policy_version, event_type, actor_id, metadata)
+           VALUES ($1, $2, $3, $4, $5)`,
+          [
+            policyId,
+            policy.current_version,
+            `status_${targetStatus}`,
+            actorId,
+            JSON.stringify({ from: policy.status, to: targetStatus, ...(metadata ?? {}) }),
+          ]
+        );
+
+        await client.query("COMMIT");
+        return updatedResult.rows[0];
+      } catch (error) {
+        await client.query("ROLLBACK");
+        throw error;
+      }
+    });
+  }
+
+  async setUrn(tenantId: string, policyId: string, urn: string): Promise<void> {
+    await withTenant(this.pool, tenantId, async (client) => {
+      await client.query(`UPDATE authz.policies SET urn = $1 WHERE id = $2`, [urn, policyId]);
+    });
+  }
+
+  async setTags(tenantId: string, policyId: string, tags: string[]): Promise<void> {
+    await withTenant(this.pool, tenantId, async (client) => {
+      await client.query(`UPDATE authz.policies SET tags = $1 WHERE id = $2`, [tags, policyId]);
     });
   }
 }

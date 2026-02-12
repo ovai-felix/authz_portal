@@ -1,6 +1,6 @@
 import { Pool } from "pg";
 import { withTenant, computeHash, decodeCursor, encodeCursor } from "@idme/common-middleware";
-import { IngestAuditEvent, QueryAuditEvents } from "../schemas/audit.schemas";
+import { IngestAuditEvent, QueryAuditEvents, DecisionEvent, QueryDecisionEvents } from "../schemas/audit.schemas";
 
 export interface AuditEventRow {
   id: string;
@@ -16,6 +16,31 @@ export interface AuditEventRow {
 
 export interface PaginatedAuditEvents {
   data: AuditEventRow[];
+  next_cursor?: string;
+  has_more: boolean;
+}
+
+export interface DecisionEventRow {
+  id: string;
+  tenant_id: string;
+  decision_id: string;
+  principal_hash: string;
+  resource_urn: string;
+  action: string;
+  decision: string;
+  policy_urn: string | null;
+  enforcement_domain: string;
+  enforcement_point: string | null;
+  evaluation_ms: number;
+  context_attributes_hash: string | null;
+  trace: Record<string, unknown>[];
+  caller_type: string | null;
+  sdk_version: string | null;
+  created_at: Date;
+}
+
+export interface PaginatedDecisionEvents {
+  data: DecisionEventRow[];
   next_cursor?: string;
   has_more: boolean;
 }
@@ -134,6 +159,109 @@ export class AuditRepository {
 
       const result = await client.query<AuditEventRow>(
         `SELECT * FROM authz.audit_events
+         ${whereClause}
+         ORDER BY created_at DESC, id DESC
+         LIMIT $${paramIdx}`,
+        values
+      );
+
+      const hasMore = result.rows.length > size;
+      const data = hasMore ? result.rows.slice(0, size) : result.rows;
+      const nextCursor = hasMore && data.length > 0
+        ? encodeCursor(`${data[data.length - 1].created_at.toISOString()}|${data[data.length - 1].id}`)
+        : undefined;
+
+      return { data, next_cursor: nextCursor, has_more: hasMore };
+    });
+  }
+
+  // ---------------------------------------------------------------------------
+  // Decision Events
+  // ---------------------------------------------------------------------------
+
+  async insertDecisionEvent(event: DecisionEvent): Promise<DecisionEventRow> {
+    return withTenant(this.pool, event.tenant_id, async (client) => {
+      const result = await client.query<DecisionEventRow>(
+        `INSERT INTO authz.decision_events
+         (tenant_id, decision_id, principal_hash, resource_urn, action, decision, policy_urn,
+          enforcement_domain, enforcement_point, evaluation_ms, context_attributes_hash, trace,
+          caller_type, sdk_version)
+         VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14)
+         RETURNING *`,
+        [
+          event.tenant_id,
+          event.decision_id,
+          event.principal_hash,
+          event.resource_urn,
+          event.action,
+          event.decision,
+          event.policy_urn ?? null,
+          event.enforcement_domain,
+          event.enforcement_point ?? null,
+          event.evaluation_ms,
+          event.context_attributes_hash ?? null,
+          JSON.stringify(event.trace ?? []),
+          event.caller_type ?? null,
+          event.sdk_version ?? null,
+        ]
+      );
+      return result.rows[0];
+    });
+  }
+
+  async queryDecisionEvents(
+    tenantId: string,
+    params: QueryDecisionEvents
+  ): Promise<PaginatedDecisionEvents> {
+    return withTenant(this.pool, tenantId, async (client) => {
+      const conditions: string[] = [];
+      const values: unknown[] = [];
+      let paramIdx = 1;
+
+      if (params.resource_urn) {
+        conditions.push(`resource_urn = $${paramIdx++}`);
+        values.push(params.resource_urn);
+      }
+      if (params.policy_urn) {
+        conditions.push(`policy_urn = $${paramIdx++}`);
+        values.push(params.policy_urn);
+      }
+      if (params.decision) {
+        conditions.push(`decision = $${paramIdx++}`);
+        values.push(params.decision);
+      }
+      if (params.action) {
+        conditions.push(`action = $${paramIdx++}`);
+        values.push(params.action);
+      }
+      if (params.enforcement_domain) {
+        conditions.push(`enforcement_domain = $${paramIdx++}`);
+        values.push(params.enforcement_domain);
+      }
+      if (params.from) {
+        conditions.push(`created_at >= $${paramIdx++}::timestamptz`);
+        values.push(params.from);
+      }
+      if (params.to) {
+        conditions.push(`created_at <= $${paramIdx++}::timestamptz`);
+        values.push(params.to);
+      }
+
+      const size = params.size ?? 25;
+      const fetchSize = size + 1;
+
+      if (params.cursor) {
+        const decoded = decodeCursor(params.cursor);
+        const [cursorTime, cursorId] = decoded.split("|");
+        conditions.push(`(created_at, id) < ($${paramIdx++}::timestamptz, $${paramIdx++}::uuid)`);
+        values.push(cursorTime, cursorId);
+      }
+
+      const whereClause = conditions.length > 0 ? `WHERE ${conditions.join(" AND ")}` : "";
+      values.push(fetchSize);
+
+      const result = await client.query<DecisionEventRow>(
+        `SELECT * FROM authz.decision_events
          ${whereClause}
          ORDER BY created_at DESC, id DESC
          LIMIT $${paramIdx}`,

@@ -15,6 +15,11 @@ import {
   FlaskConical,
   ClipboardCheck,
   BarChart3,
+  Network,
+  BookOpen,
+  LayoutTemplate,
+  Activity,
+  FileBarChart,
 } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { hasPortalRole, PortalRole } from "@/lib/auth/roles";
@@ -32,8 +37,13 @@ const navItems: NavItem[] = [
   { label: "Policies", href: "/policies", icon: FileText },
   { label: "AI Assistant", href: "/ai", icon: Sparkles, roles: ["Portal:Developer"] },
   { label: "Playground", href: "/playground", icon: FlaskConical, roles: ["Portal:Developer"] },
+  { label: "Policy Graph", href: "/graph", icon: Network, roles: ["Portal:Developer"] },
+  { label: "Catalog", href: "/catalog", icon: BookOpen },
+  { label: "Templates", href: "/templates", icon: LayoutTemplate },
   { label: "Compliance", href: "/compliance", icon: ClipboardCheck },
   { label: "Analytics", href: "/analytics", icon: BarChart3 },
+  { label: "Observability", href: "/observability", icon: Activity },
+  { label: "Reports", href: "/reports", icon: FileBarChart, roles: ["Portal:Auditor"] },
   { label: "Roles", href: "/roles", icon: Shield, roles: ["Portal:Admin"] },
   { label: "Audit Log", href: "/audit", icon: ScrollText, roles: ["Portal:Auditor"] },
   { label: "Users", href: "/users", icon: Users, roles: ["Portal:Admin"] },

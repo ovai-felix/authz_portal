@@ -13,10 +13,12 @@ import (
 
 	"github.com/idme/authorization-platform/services/authorization-engine/internal/abac"
 	"github.com/idme/authorization-platform/services/authorization-engine/internal/config"
+	"github.com/idme/authorization-platform/services/authorization-engine/internal/emitter"
 	"github.com/idme/authorization-platform/services/authorization-engine/internal/evaluator"
 	"github.com/idme/authorization-platform/services/authorization-engine/internal/handler"
 	"github.com/idme/authorization-platform/services/authorization-engine/internal/httpapi"
 	"github.com/idme/authorization-platform/services/authorization-engine/internal/server"
+	"github.com/idme/authorization-platform/services/authorization-engine/internal/shadow"
 	"github.com/idme/authorization-platform/services/authorization-engine/internal/store"
 )
 
@@ -87,15 +89,26 @@ func main() {
 	// Simulator
 	simulator := evaluator.NewSimulator(hybridEval)
 
+	// Decision emitter (async event emission to audit service)
+	var decisionEmitter *emitter.DecisionEmitter
+	if cfg.AuditServiceURL != "" {
+		decisionEmitter = emitter.NewDecisionEmitter(cfg.AuditServiceURL, logger, 1024)
+		defer decisionEmitter.Close()
+		logger.Info("decision emitter enabled", slog.String("audit_url", cfg.AuditServiceURL))
+	}
+
+	// Shadow evaluator
+	shadowEval := shadow.NewShadowEvaluator(hybridEval, decisionEmitter, logger)
+
 	// gRPC handlers (existing)
-	authzHandler := handler.NewAuthzHandler(rbacEval, logger)
+	authzHandler := handler.NewAuthzHandler(rbacEval, logger, decisionEmitter)
 	healthHandler := handler.NewHealthHandler()
 
 	// gRPC server
 	grpcSrv := server.New(cfg, logger, authzHandler, healthHandler)
 
 	// HTTP API server
-	httpHandler := httpapi.NewHandler(hybridEval, simulator)
+	httpHandler := httpapi.NewHandler(hybridEval, simulator, decisionEmitter, shadowEval)
 	httpSrv := httpapi.NewServer(cfg.HTTPPort, httpHandler, logger)
 
 	// -----------------------------------------------------------------------

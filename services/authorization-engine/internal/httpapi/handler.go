@@ -2,21 +2,27 @@ package httpapi
 
 import (
 	"encoding/json"
+	"fmt"
 	"net/http"
 	"time"
 
+	"github.com/idme/authorization-platform/services/authorization-engine/internal/emitter"
 	"github.com/idme/authorization-platform/services/authorization-engine/internal/evaluator"
+	"github.com/idme/authorization-platform/services/authorization-engine/internal/shadow"
 )
 
 // Handler implements HTTP endpoints for the authorization engine.
 type Handler struct {
 	hybrid    *evaluator.HybridEvaluator
 	simulator *evaluator.Simulator
+	emitter   *emitter.DecisionEmitter
+	shadow    *shadow.ShadowEvaluator
 }
 
 // NewHandler creates an HTTP handler wired to the hybrid evaluator and simulator.
-func NewHandler(hybrid *evaluator.HybridEvaluator, simulator *evaluator.Simulator) *Handler {
-	return &Handler{hybrid: hybrid, simulator: simulator}
+// The emitter and shadowEval may be nil if those features are disabled.
+func NewHandler(hybrid *evaluator.HybridEvaluator, simulator *evaluator.Simulator, em *emitter.DecisionEmitter, shadowEval *shadow.ShadowEvaluator) *Handler {
+	return &Handler{hybrid: hybrid, simulator: simulator, emitter: em, shadow: shadowEval}
 }
 
 // --- Request / Response types ------------------------------------------------
@@ -74,16 +80,25 @@ func (h *Handler) Check(w http.ResponseWriter, r *http.Request) {
 	decision, err := h.hybrid.Check(r.Context(), req.TenantID, req.SubjectID, req.Resource, req.Action, req.Attributes)
 	duration := time.Since(start)
 
+	durationMs := float64(duration.Microseconds()) / 1000.0
+
 	if err != nil {
+		h.emitHTTPDecision(req.TenantID, req.SubjectID, req.Resource, req.Action, "error", durationMs)
 		writeError(w, http.StatusInternalServerError, "authorization check failed")
 		return
 	}
+
+	decisionStr := "deny"
+	if decision.Allowed {
+		decisionStr = "allow"
+	}
+	h.emitHTTPDecision(req.TenantID, req.SubjectID, req.Resource, req.Action, decisionStr, durationMs)
 
 	writeJSON(w, http.StatusOK, CheckHTTPResponse{
 		Allowed:    decision.Allowed,
 		Reason:     decision.Reason,
 		Trace:      decision.Trace,
-		DurationMs: float64(duration.Microseconds()) / 1000.0,
+		DurationMs: durationMs,
 	})
 }
 
@@ -153,6 +168,51 @@ func (h *Handler) Simulate(w http.ResponseWriter, r *http.Request) {
 // Health handles GET /health.
 func (h *Handler) Health(w http.ResponseWriter, _ *http.Request) {
 	writeJSON(w, http.StatusOK, map[string]string{"status": "ok"})
+}
+
+// CheckWithShadow handles POST /v1/check-with-shadow — evaluates against both
+// active and shadow policies, returning comparison results.
+func (h *Handler) CheckWithShadow(w http.ResponseWriter, r *http.Request) {
+	if h.shadow == nil {
+		writeError(w, http.StatusNotImplemented, "shadow evaluation not enabled")
+		return
+	}
+
+	var req CheckHTTPRequest
+	if err := json.NewDecoder(r.Body).Decode(&req); err != nil {
+		writeError(w, http.StatusBadRequest, "invalid request body")
+		return
+	}
+	if req.TenantID == "" || req.SubjectID == "" || req.Resource == "" || req.Action == "" {
+		writeError(w, http.StatusBadRequest, "tenant_id, subject_id, resource, and action are required")
+		return
+	}
+
+	result, err := h.shadow.CheckWithShadow(r.Context(), req.TenantID, req.SubjectID, req.Resource, req.Action, req.Attributes)
+	if err != nil {
+		writeError(w, http.StatusInternalServerError, "shadow check failed")
+		return
+	}
+
+	writeJSON(w, http.StatusOK, result)
+}
+
+// emitHTTPDecision sends a decision event through the async emitter.
+func (h *Handler) emitHTTPDecision(tenantID, subjectID, resource, action, decision string, durationMs float64) {
+	if h.emitter == nil {
+		return
+	}
+	h.emitter.Emit(emitter.DecisionEvent{
+		TenantID:          tenantID,
+		DecisionID:        fmt.Sprintf("de_%s_%d", tenantID[:8], time.Now().UnixNano()),
+		PrincipalHash:     emitter.HashPrincipal(subjectID),
+		ResourceURN:       resource,
+		Action:            action,
+		Decision:          decision,
+		EnforcementDomain: "internal",
+		EnforcementPoint:  "http",
+		EvaluationMs:      durationMs,
+	})
 }
 
 // --- Helpers -----------------------------------------------------------------
